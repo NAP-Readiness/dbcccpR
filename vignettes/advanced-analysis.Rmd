@@ -1,0 +1,256 @@
+# ==============================================================================
+# vignettes/advanced-analysis.Rmd - Advanced analysis vignette
+# ==============================================================================
+cat('
+---
+title: "Advanced Analysis with dbcccpR"
+author: "NAP-Readiness Project Team"
+date: "`r Sys.Date()`"
+output: rmarkdown::html_vignette
+vignette: >
+  %\\VignetteIndexEntry{Advanced Analysis with dbcccpR}
+  %\\VignetteEngine{knitr::rmarkdown}
+  %\\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  fig.width = 10,
+  fig.height = 6,
+  warning = FALSE,
+  message = FALSE
+)
+```
+
+# Advanced Climate Analysis Techniques
+
+This vignette demonstrates advanced analysis techniques using the dbcccpR package for in-depth climate change impact assessment.
+
+## Loading Data and Setup
+
+```{r eval=FALSE}
+library(dbcccpR)
+library(dplyr)
+library(ggplot2)
+
+# Load comprehensive dataset
+data_path <- "/path/to/dbcccp/dataset"
+shapefile_path <- "/path/to/SDN_adm1.shp"
+
+# Load data for multiple regions
+agricultural_stations <- c("WMD", "SNR", "GDF", "KST")  # Agricultural belt
+urban_stations <- c("KHA", "PSD", "KSL")               # Major cities  
+arid_stations <- c("WHF", "DNG", "FSH")                # Arid regions
+
+all_data <- load_dbcccp_data(
+  data_path = data_path,
+  stations = c(agricultural_stations, urban_stations, arid_stations),
+  scenarios = c("Historical", "RCP45", "RCP85"),
+  periods = c("1971-2000", "2021-2050", "2051-2080"),
+  variables = "Combined"
+)
+```
+
+## 1. Climate Change Signal Analysis
+
+### Temperature Warming Patterns
+
+```{r eval=FALSE}
+# Analyze temperature change signals
+temp_signals <- plot_climate_signals(
+  bind_rows(all_data),
+  variable = "Tmax",
+  reference_period = "1971-2000",
+  plot_type = "change_map"
+)
+
+print(temp_signals)
+```
+
+### Regional Temperature Projections
+
+```{r eval=FALSE}
+# Compare temperature changes across regions
+combined_data <- bind_rows(all_data) %>%
+  mutate(
+    region = case_when(
+      station_id %in% agricultural_stations ~ "Agricultural Belt",
+      station_id %in% urban_stations ~ "Urban Centers", 
+      station_id %in% arid_stations ~ "Arid Regions"
+    )
+  )
+
+# Regional temperature comparison
+regional_temp <- combined_data %>%
+  filter(period != "1971-2000") %>%
+  group_by(region, scenario, period, year = lubridate::year(date)) %>%
+  summarise(
+    mean_tmax = mean(Tmax, na.rm = TRUE),
+    mean_tmin = mean(Tmin, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+temp_plot <- ggplot(regional_temp, aes(x = year, y = mean_tmax, color = scenario)) +
+  geom_line(size = 1.2, alpha = 0.8) +
+  geom_smooth(method = "lm", se = TRUE, alpha = 0.3) +
+  facet_grid(region ~ period) +
+  scale_color_viridis_d() +
+  labs(
+    title = "Regional Temperature Projections",
+    subtitle = "Annual maximum temperature trends",
+    x = "Year", y = "Maximum Temperature (°C)",
+    color = "Scenario"
+  ) +
+  theme_minimal()
+
+print(temp_plot)
+```
+
+## 2. Extreme Events Analysis
+
+### Heat Wave Frequency
+
+```{r eval=FALSE}
+# Analyze heat wave patterns
+heat_waves <- plot_extreme_events(
+  bind_rows(all_data),
+  extreme_type = "heat_wave",
+  threshold = 42,  # 42°C threshold
+  duration = 3     # 3+ consecutive days
+)
+
+print(heat_waves)
+```
+
+### Drought Risk Assessment
+
+```{r eval=FALSE}
+# Analyze dry spell patterns for drought assessment
+dry_spells <- plot_extreme_events(
+  bind_rows(all_data),
+  extreme_type = "dry_spell", 
+  threshold = 0.1,  # 0.1mm threshold
+  duration = 10     # 10+ consecutive days
+)
+
+print(dry_spells)
+```
+
+### Heavy Precipitation Events
+
+```{r eval=FALSE}
+# Heavy rainfall analysis for flood risk
+heavy_rain <- plot_extreme_events(
+  bind_rows(all_data),
+  extreme_type = "heavy_rain",
+  threshold = 25    # 25mm+ daily rainfall
+)
+
+print(heavy_rain)
+```
+
+## 3. Seasonal Pattern Analysis
+
+### Agricultural Season Analysis
+
+```{r eval=FALSE}
+# Focus on agricultural regions for growing season analysis
+agri_data <- bind_rows(all_data) %>%
+  filter(station_id %in% agricultural_stations)
+
+# Analyze wet season patterns (June-September)
+seasonal_patterns <- plot_seasonal_patterns(
+  agri_data,
+  variable = "Rainfall",
+  season_type = "month"
+)
+
+print(seasonal_patterns)
+```
+
+### Temperature Seasonality Changes
+
+```{r eval=FALSE}
+# Analyze how seasonal temperature patterns are changing
+temp_seasonality <- plot_seasonal_patterns(
+  combined_data,
+  variable = "Tmax", 
+  season_type = "quarter"
+)
+
+print(temp_seasonality)
+```
+
+## 4. Multi-Variable Risk Assessment
+
+### Heat-Drought Compound Events
+
+```{r eval=FALSE}
+# Analyze compound heat-drought events
+compound_events <- combined_data %>%
+  mutate(
+    year = lubridate::year(date),
+    month = lubridate::month(date)
+  ) %>%
+  filter(month %in% 6:9) %>%  # Focus on growing season
+  group_by(station_id, region, scenario, period, year) %>%
+  summarise(
+    max_temp = max(Tmax, na.rm = TRUE),
+    total_rain = sum(Rainfall, na.rm = TRUE),
+    hot_days = sum(Tmax > 40, na.rm = TRUE),
+    dry_days = sum(Rainfall < 0.1, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  mutate(
+    heat_drought_risk = (hot_days >= 15) & (total_rain < 200),  # Risk criteria
+    risk_level = case_when(
+      heat_drought_risk ~ "High Risk",
+      hot_days >= 10 | total_rain < 300 ~ "Medium Risk", 
+      TRUE ~ "Low Risk"
+    )
+  )
+
+# Plot compound risk
+risk_plot <- ggplot(compound_events, aes(x = total_rain, y = max_temp, color = risk_level)) +
+  geom_point(alpha = 0.7, size = 2) +
+  facet_grid(scenario ~ period) +
+  scale_color_manual(values = c("Low Risk" = "green", "Medium Risk" = "orange", "High Risk" = "red")) +
+  labs(
+    title = "Heat-Drought Compound Risk Assessment",
+    subtitle = "Growing season analysis (June-September)",
+    x = "Total Growing Season Rainfall (mm)",
+    y = "Maximum Temperature (°C)",
+    color = "Risk Level"
+  ) +
+  theme_minimal()
+
+print(risk_plot)
+```
+
+## 5. Statistical Trend Analysis
+
+### Temperature Trend Quantification
+
+```{r eval=FALSE}
+# Calculate temperature trends using linear regression
+temp_trends <- combined_data %>%
+  filter(!is.na(Tmax)) %>%
+  mutate(year = lubridate::year(date)) %>%
+  group_by(station_id, scenario, period) %>%
+  do(
+    model = lm(Tmax ~ year, data = .),
+    data = .
+  ) %>%
+  mutate(
+    slope = map_dbl(model, ~ coef(.)[2]),
+    p_value = map_dbl(model, ~ summary(.)$coefficients[2, 4]),
+    significant = p_value < 0.05
+  ) %>%
+  select(-model, -data)
+
+# Plot trend slopes
+trend_plot <- ggplot(temp_trends, aes(x = station_id, y = slope * 10, fill = significant)) +
+  geom_col# dbcccpR: R Package for Sudan Climate Change Projections Analysis
+# Complete package structure and implementation

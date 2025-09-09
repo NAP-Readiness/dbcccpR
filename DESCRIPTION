@@ -1,0 +1,43 @@
+# ==============================================================================
+# DESCRIPTION file
+# ==============================================================================
+cat('
+Package: dbcccpR
+Type: Package
+Title: Analysis Tools for Sudan Downscaled and Bias-Corrected Climate Change Projections
+Version: 1.0.0
+Date: 2025-09-06
+Authors@R: c(
+    person("Ammar", "Gaber", email = "ammar.gaber@example.com", role = c("aut", "cre")),
+    person("NAP-Readiness Project", role = "cph")
+)
+Description: Tools for reading, analyzing, and visualizing the Downscaled and Bias-Corrected 
+    Climate Change Projections (DBCCCP) dataset for Sudan. The package provides functions 
+    for data import, descriptive analysis, spatial visualization, and scenario comparisons 
+    across 44 meteorological stations in Sudan\'s 18 states.
+License: GPL-3
+Encoding: UTF-8
+LazyData: true
+Depends: R (>= 4.0.0)
+Imports: 
+    dplyr,
+    ggplot2,
+    sf,
+    leaflet,
+    readr,
+    tidyr,
+    lubridate,
+    stringr,
+    scales,
+    viridis,
+    plotly,
+    DT,
+    shiny,
+    shinydashboard
+Suggests: 
+    knitr,
+    rmarkdown,
+    testthat
+VignetteBuilder: knitr
+RoxygenNote: 7.2.3
+', file = "DESCRIPTION")
